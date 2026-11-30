@@ -1,59 +1,65 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# GiveHope API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 12 + PostgreSQL + Sanctum REST API for the GiveHope React frontend.
+Built phase by phase from *GiveHope Backend Plan*; **Phases 0–3 are done**.
 
-## About Laravel
+> The plan says Laravel 11, but Laravel 11 is end-of-life and Composer now refuses to
+> install it because of unpatched security advisories. Laravel 12 has the same
+> structure and APIs, so everything in the plan applies unchanged.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Run it
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+```powershell
+composer install
+copy .env.example .env      # then set DB_PASSWORD and ADMIN_PASSWORD
+php artisan key:generate
+php artisan migrate --seed  # creates tables, the admin account and 9 categories
+php artisan serve           # http://localhost:8000/api/health -> {"status":"ok"}
+```
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Tests: `php artisan test` (SQLite in memory, fast) or
+`php artisan test --configuration=phpunit.pgsql.xml` (real PostgreSQL DB `givehope_test`).
 
-## Learning Laravel
+Postman: import `postman/GiveHope.postman_collection.json`. Login/register calls save
+their token into `token` (beneficiary), `donor_token` or `admin_token` automatically.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Endpoints
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Method | Path | Who |
+|---|---|---|
+| GET | /api/health | public |
+| GET | /api/categories | public |
+| POST | /api/register, /api/login, /api/forgot-password, /api/reset-password | public (10/min) |
+| POST | /api/logout · GET /api/me · PUT /api/profile | signed in |
+| GET | /api/my/requests?status= | beneficiary |
+| POST | /api/requests | beneficiary |
+| PUT | /api/requests/{id} | owner, while pending/needs_info |
+| POST | /api/requests/{id}/cancel | owner, from pending/needs_info/approved |
+| POST | /api/requests/{id}/documents (multipart `documents[]`) | owner, while editable |
+| GET | /api/requests/{id} | owner or admin |
+| GET | /api/documents/{id}/download | owner or admin |
+| GET | /api/admin/requests?status=&category=&duplicate=&per_page= | admin |
+| GET | /api/admin/requests/{id} | admin |
+| POST | /api/admin/requests/{id}/approve `{comments?}` | admin |
+| POST | /api/admin/requests/{id}/reject `{reason}` | admin |
+| POST | /api/admin/requests/{id}/request-info `{message}` | admin |
 
-## Laravel Sponsors
+Suspended users get 403 on every protected route and cannot log in.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Where things live
 
-### Premium Partners
+- `app/Enums` – UserRole, UserStatus, RequestStatus, DonationStatus, OfferStatus, CampaignStatus, SupportType, Urgency, ReviewDecision
+- `app/Http/Middleware` – ForceJsonResponse, EnsureRole (`role:admin`), EnsureActive (`active`)
+- `app/Http/Requests` – all validation (Form Requests)
+- `app/Policies` – AidRequestPolicy, RequestDocumentPolicy
+- `app/Services` – AuthService, AidRequestService, RequestReviewService
+- `app/Http/Resources` – API Resources (storage paths and admin-only fields never leak)
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Notes on decisions made while building
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- A new request is always `pending`; any `status` in the input is ignored.
+- Duplicate check: same beneficiary + same category + an open request (pending, needs_info, approved) → `possible_duplicate = true`. Never rejected.
+- `rejection_reason` holds the admin's reject reason; `admin_note` holds the latest "more info needed" message. Both are shown to the owner. `possible_duplicate` and review history are admin-only.
+- Each admin decision runs in one transaction: lock row → check still pending (else 422) → update status → insert `request_reviews` → insert `audit_logs`.
+- Documents are stored on the private `local` disk (`storage/app/private/documents/{request_id}/`) under random file names.
+- Password-reset links point at `{FRONTEND_URLS}/reset-password?token=…&email=…`.
