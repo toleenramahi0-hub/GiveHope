@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\AidRequestController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +28,19 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [ProfileController::class, 'me']);
     Route::put('/profile', [ProfileController::class, 'update']);
+
+    Route::get('/categories', [CategoryController::class, 'index']);
+
+    // ---- Aid requests (beneficiary) ------------------------------------
+    Route::middleware('role:beneficiary')->group(function () {
+        Route::get('/my/requests', [AidRequestController::class, 'mine']);
+        Route::post('/requests', [AidRequestController::class, 'store']);
+        Route::put('/requests/{aidRequest}', [AidRequestController::class, 'update']);
+        Route::post('/requests/{aidRequest}/cancel', [AidRequestController::class, 'cancel']);
+        Route::post('/requests/{aidRequest}/documents', [AidRequestController::class, 'uploadDocuments']);
+    });
+    // Owner or admin (checked by AidRequestPolicy::view).
+    Route::get('/requests/{aidRequest}', [AidRequestController::class, 'show']);
 
     // ---- Admin only ----------------------------------------------------
     Route::middleware('role:admin')->prefix('admin')->group(function () {
